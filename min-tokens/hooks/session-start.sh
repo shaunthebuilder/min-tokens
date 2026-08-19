@@ -8,6 +8,17 @@ payload="$(cat)"
 [ -n "$MIN_TOKENS_CHILD" ] && exit 0
 
 dir="$(cd "$(dirname "$0")" && pwd)"
+# Project-local state pointer (hooks run from the project cwd). MUST come before
+# rules.md/style.md: the harness truncates hook output past ~2KB into a file the
+# model does not read, and a pointer printed last is never seen.
+state=".claude/state.md"
+if [ -f "$state" ]; then
+  lines=$(wc -l < "$state" 2>/dev/null | tr -d ' ')
+  upd=$(sed -n 's/^# *[Ss][Tt][Aa][Tt][Ee].*updated \([0-9-]*\).*/\1/p' "$state" | head -1)
+  [ -z "$upd" ] && upd=$(date -r "$state" +%Y-%m-%d 2>/dev/null)
+  printf 'PRIOR SESSION STATE: .claude/state.md exists (%s lines, updated %s). Read it NOW, before exploring the codebase or answering — it carries the project context from the previous thread.\n\n' "$lines" "${upd:-?}"
+fi
+
 cat "$dir/rules.md" 2>/dev/null
 cat "$dir/style.md"
 
@@ -17,11 +28,4 @@ cat "$dir/style.md"
 # hook's pipe open. It writes state.md on disk, never into this thread's context.
 printf '%s' "$payload" | nohup python3 "$dir/recover.py" >/dev/null 2>&1 &
 
-# Project-local state pointer (hooks run from the project cwd).
-state=".claude/state.md"
-if [ -f "$state" ]; then
-  lines=$(wc -l < "$state" 2>/dev/null | tr -d ' ')
-  upd=$(sed -n 's/^# STATE.*updated \([0-9-]*\).*/\1/p' "$state" | head -1)
-  printf '\nstate.md exists (%s lines, updated %s) — read it before exploring the codebase.\n' "$lines" "${upd:-?}"
-fi
 exit 0

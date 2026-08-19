@@ -14,7 +14,7 @@ Write or refresh `.claude/state.md` in the current project (create the `.claude/
 
 **The save turn must be cheap — an unguided one is the most expensive thing this plugin can trigger.** Re-emitting a 30KB state.md is ~9K output tokens billed at 5–10× input; patching the same update costs a fraction and produces the identical file.
 - **Step 1 is always `wc -c .claude/state.md`** (~20 tokens). You are enforcing a character budget; you cannot enforce it on a file whose size you never look at, and guessing "it's probably fine" is why the cap went unenforced for its first days of life.
-- **PATCH, don't re-emit.** If state.md exists it is already in your context from session start — do not re-read it, and update it with `Edit` calls touching only the sections that actually changed. A full `Write` is for a file that doesn't exist yet.
+- **PATCH, don't re-emit.** The session-start hook injects only a *pointer* to state.md, never its contents — so if it exists and you have not read it yet this session, `Read` it once now. If you already read it this session it is still in context verbatim: do not re-read. Either way, update it with `Edit` calls touching only the sections that actually changed. A full `Write` is for a file that doesn't exist yet.
 - **Confirm in ONE line.** No summary of what you wrote, no diff, no file echo, no "here's what I captured". The user can read the file. Then tell them to start a new thread (`/clear` if they're in the CLI) — never `/compact`.
 
 **Size cap: 20,000 characters** (`wc -c .claude/state.md`), not a line count — lines here run long and a line cap hides real bloat.

@@ -4,7 +4,7 @@ A Claude Code plugin that stretches the $20 Pro plan **without any regression in
 
 ## Download
 
-[min-tokens-4.0.zip](../min-tokens-4.0.zip) — current build (v4.0).
+[min-tokens-4.0.1.zip](../min-tokens-4.0.1.zip) — current build (v4.0.1).
 
 ## What it does (zero touch)
 

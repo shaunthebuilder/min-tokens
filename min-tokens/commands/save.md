@@ -8,9 +8,11 @@ Run the `/min-tokens save` procedure (`skills/min-tokens/SKILL.md`) — do NOT r
 skill file if the hook already injected the procedure into this turn.
 
 1. `wc -c .claude/state.md`.
-2. PATCH it with `Edit` calls touching only the sections that changed. state.md is
-   already in context from session start: never re-read it, never re-emit it whole.
-   A full `Write` is only for a file that does not exist yet.
+2. PATCH it with `Edit` calls touching only the sections that changed. Session start
+   injects a *pointer* to state.md, not its contents — if you have not read the file
+   yet this session, `Read` it once; if you have, it is still in context, so never
+   re-read it. Never re-emit it whole. A full `Write` is only for a file that does
+   not exist yet.
 3. Over 20000 chars: still just patch, then drop the consolidate marker so the
    off-context consolidator does the rewrite for free —
    ```bash
