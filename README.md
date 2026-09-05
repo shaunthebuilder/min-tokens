@@ -6,7 +6,7 @@ One always-on rules block, a context gate, out-of-band state recovery, and a sin
 
 - **[Whitepaper](whitepaper.html)** — intent, features, the v1→v2 evolution, and how to use it well.
 - **[Quickstart](quickstart.html)** — non-technical install-and-go guide.
-- **[min-tokens-4.0.1.zip](min-tokens-4.0.1.zip)** — the plugin as a standalone download (identical to `min-tokens/`).
+- **[min-tokens-4.1.0.zip](min-tokens-4.1.0.zip)** — the plugin as a standalone download (identical to `min-tokens/`).
 
 ## What it does (zero touch)
 

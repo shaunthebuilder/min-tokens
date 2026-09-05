@@ -43,6 +43,18 @@ VERDICT = re.compile(r"^\s*(done\b|fixed\b|yes\b|no\b|not\b|it (is|does|works|do
                      r"that'?s\b|this (is|does)\b|both\b|neither\b|confirmed\b)", re.I)
 # Law D: forms the rules have banned since v1. 98% of hits are arrow chains.
 BANNED = re.compile(r"→|⇒|(?<![\w`])(cfg|impl|fn|cfgs|deps|arg)s?(?![\w`(])")
+# law D2, say who does what. Two proxies, both cheap and both directional.
+# NOUNSUBJ: an abstract noun sitting where an actor belongs, plus the Latinate
+# stand-ins and empty hedges D2 names. Per 100 replies, want low.
+# CONTR: contractions as a share of all words. A reply with none is the single
+# strongest tell that the register drifted formal. Want high.
+NOUNSUBJ = re.compile(
+    r"\b(is|are|was|were) an? [a-z]+ (of|that)\b"
+    r"|\bthe (behaviour|behavior|property|characteristic|representation|"
+    r"capability|functionality) (that|of|which)\b"
+    r"|\b(utilis|utiliz|leverag|facilitat|demonstrat|subsequent|"
+    r"in order to|it is worth noting|arguably|generally speaking)[a-z]*\b", re.I)
+CONTR = re.compile(r"\b[A-Za-z]+'(t|s|re|ve|ll|d|m)\b")
 IDENT = re.compile(r"`[^`\n]{1,60}`")
 REASK = re.compile(
     r"is (it|this|that) done|done or not|did (it|that|this) work"
@@ -115,6 +127,8 @@ def measure(replies, users):
         preamble=100.0 * sum(1 for f in firsts if PREAMBLE.match(f)) / n,
         verdict=100.0 * sum(1 for f in firsts if VERDICT.match(f)) / n,
         banned=100.0 * sum(len(BANNED.findall(r)) for r in replies) / n,
+        nounsubj=100.0 * sum(len(NOUNSUBJ.findall(r)) for r in replies) / n,
+        contr=100.0 * sum(len(CONTR.findall(r)) for r in replies) / total,
         ident=100.0 * sum(len(IDENT.findall(r)) for r in replies) / total,
         reask=sum(1 for u in users if len(u) <= MAXLEN and REASK.search(u)),
     )
@@ -152,7 +166,8 @@ def main():
     print("\nresponse contract — measured on the reply the user read"
           + (f", pivot {PIVOT}, {WINDOW}d each side" if PIVOT else " (baseline)") + "\n")
     print(f"  {'':<8}{'replies':>8}{'mean w':>8}{'med w':>7}"
-          f"{'preamble':>10}{'verdict':>9}{'banned':>8}{'ident%':>8}{'re-ask':>8}")
+          f"{'preamble':>10}{'verdict':>9}{'banned':>8}{'nounsub':>9}"
+          f"{'contr%':>8}{'ident%':>8}{'re-ask':>8}")
     rows = {}
     for k, (r, u) in buckets.items():
         m = rows[k] = measure(r, u)
@@ -161,7 +176,8 @@ def main():
             continue
         print(f"  {k:<8}{m['n']:>8}{m['mean']:>8.0f}{m['med']:>7}"
               f"{m['preamble']:>9.0f}%{m['verdict']:>8.0f}%"
-              f"{m['banned']:>8.0f}{m['ident']:>8.1f}{m['reask']:>8}")
+              f"{m['banned']:>8.0f}{m['nounsubj']:>9.0f}{m['contr']:>8.2f}"
+              f"{m['ident']:>8.1f}{m['reask']:>8}")
 
     b, a = rows.get("before"), rows.get("after")
     if b and a:
@@ -180,6 +196,8 @@ def main():
     print("\n  preamble  replies opening with 'I'll / Let me / ...'  (law A, want 0%)")
     print("  verdict   first line states the answer                (law A, want high)")
     print("  banned    arrow chains + invented abbrevs per 100      (law D, want 0)")
+    print("  nounsub   abstract-noun subjects + latinate, per 100    (law D2, want low)")
+    print("  contr%    contractions as a share of all words          (law D2, want > 0)")
     print("  ident%    backticked names as a share of all words     (law D proxy)")
     print("  re-ask    raw count, tiny N — anecdote, never the verdict\n")
 

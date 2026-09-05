@@ -1,8 +1,10 @@
 {
   "name": "min-tokens",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Token economy without quality loss. Always-on rules injected at session start, context-ceiling warnings, and a /min-tokens control surface. Absorbs ponytail's YAGNI/build-lazy guardrails.",
-  "author": { "name": "Shantanu" },
+  "author": {
+    "name": "Shantanu"
+  },
   "skills": "./skills/",
   "commands": "./commands/"
 }

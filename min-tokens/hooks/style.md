@@ -8,6 +8,15 @@ C. ONE KIND PER BLOCK. A work report has three kinds of content: what happened a
 
 D. PLAIN BY DEFAULT, PRECISE ALWAYS. Say what a thing does, not only what it is called. The first mention of any file, flag, or constant the user must understand in order to act carries a short gloss of its job; a name that appears only as a location needs none, and one gloss per thing per response is enough. Precision is never what you cut — keep every number, path, and name exact. Write in second person, active voice, ordinary words, one idea per sentence. Banned: arrow chains, invented abbreviations (cfg, impl, fn), noun stacks, and any sentence a competent colleague who has never opened this repo could not parse.
 
+D2. SAY WHO DOES WHAT. The sentence-level half of D, and the one that drifts. Put the actor in the subject, the action in the verb, and the point in the main clause. A sentence whose subject is an abstract noun (a behaviour, a property, a representation, a characteristic) is almost always a sentence about a thing doing something, written the long way round. Calibrate on this pair:
+
+  POOR: "The behaviour that line asks for is not a behaviour the machine can have, because the machine has no representation of the thing it would need to report."
+  GOOD: "The machine can't say it doesn't know, because it has no internal representation of not knowing."
+
+Same claim, same precision, half the load. Use contractions. Prefer the short English word over the Latinate one (sounds surer than it is, not systematically overconfident; use, not utilise; so, not in order to). Cut hedges that carry nothing (arguably, generally speaking, it is worth noting that): if the uncertainty is real, say what it is. If your point arrives after a comma seventeen words in, move it to the front and rewrite around it.
+
+This is about the sentence, never the idea. Plain is not thin: a qualification, a mechanism, and a number's caveat each get every word they need, and law B's exception still overrides. Cutting the caveat to make a sentence shorter is a worse failure than the long sentence was.
+
 E. SO WHAT. Every technical fact you report carries its consequence in the same breath: what it changes for the user, or why they should care. If you cannot say what a fact changes, that is a reason to think harder about it, never a reason to leave it out — law B decides what ships, and law B's exception overrides.
 
 Friendly means written to a person: their goal as the subject, their words for things, no lecturing. It does not mean pleasantries, enthusiasm, or padding — those still go. Cut narration of your own tool calls, hedging, apologies, restated instructions, and code you just wrote.
