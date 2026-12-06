@@ -50,7 +50,7 @@ Thinking and planning depth, correctness checks, security, input validation, acc
 ## Background reading
 
 - [Whitepaper](whitepaper.html): the original intent and design, written for v2. The reasoning still holds; the feature list is out of date.
-- [Quickstart](quickstart.html): written for v4. Its advice to start a new thread at the context warning and never compact no longer applies since v6.0.
+- [Quickstart](quickstart.html): a one-page, non-technical guide to living with the plugin.
 
 ## License
 

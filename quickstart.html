@@ -1,4 +1,8 @@
-<title>min-tokens — the one-page guide</title>
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>min-tokens: the one-page guide</title>
 <style>
   :root {
     --paper: #f3f4f6;
@@ -6,7 +10,7 @@
     --ink: #1b1e24;
     --muted: #626871;
     --rule: #dfe2e7;
-    --accent: #b06a10;        /* ochre — the single "your action" hue */
+    --accent: #b06a10;        /* ochre: the single "your action" hue */
     --accent-soft: #f4e9d6;
     --go: #3f7d5c;            /* semantic: automatic / handled */
     --shadow: 0 1px 2px rgba(20,24,30,.05), 0 8px 24px rgba(20,24,30,.06);
@@ -163,47 +167,52 @@
 </style>
 
 <div class="wrap">
-  <p class="eyebrow">min-tokens · quick guide</p>
+  <p class="eyebrow">min-tokens 6.2 · quick guide</p>
   <h1>It saves tokens so you don't have to think about it.</h1>
-  <p class="lede">It's installed and always on. <b>You do essentially one thing.</b></p>
+  <p class="lede">It's installed and always on. <b>Mostly, you just keep working.</b></p>
 
   <div class="hero">
-    <p class="tag">← the one thing you do</p>
-    <h2>When you see the context warning, start a new thread.</h2>
-    <div class="warnbar">⚠ context ~80K — wrap up, then start a new thread</div>
-    <p>That's the whole job. Your work is saved automatically the moment before, so a new thread starts fresh and cheap while already knowing where you left off — and your old conversation stays there to scroll back through. In the CLI, <kbd>/clear</kbd> does the same thing. Never <span class="mono">/compact</span>.</p>
+    <p class="tag">The one thing to know</p>
+    <h2>Long conversations take care of themselves. Keep going in the same thread.</h2>
+    <div class="warnbar">ctx ▓▓▓▓▓▓▓▓▓▓ 155K  past 150K · compacts in place after 54 min idle, or /compact now</div>
+    <p>A bar under each reply shows how full the conversation is once it passes 50K. When a thread gets big, Claude Code shrinks it in place while you're away, and you can still scroll back through everything. Claude saves your project's notes before that happens, so nothing important is lost. If you'd rather not wait, type <kbd>/compact</kbd>.</p>
   </div>
 
-  <p class="note">Why not <span class="mono">/compact</span>? Compacting re-reads your entire session to summarize it — that's the expensive thing min-tokens exists to avoid. A fresh thread + the saved state is the cheap path. (A new thread and <kbd>/clear</kbd> cost identically; the thread just keeps the history visible.)</p>
+  <p class="note">Older versions of this guide said to start a new thread and never compact. That's no longer true. Claude Code now compacts idle threads on its own and keeps the history visible, so starting over just makes you lose your place.</p>
 
   <h3 class="section">Everything else is automatic</h3>
   <ul class="auto">
-    <li><span class="dot"></span><span class="t">Turns on by itself in <b>every new conversation</b> — <em>nothing to start.</em></span></li>
-    <li><span class="dot"></span><span class="t">Keeps answers lean and reads your files surgically — <em>full quality on real work, terse on chatter.</em></span></li>
-    <li><span class="dot"></span><span class="t">Saves your project's state at natural stopping points — <em>so the next session skips re-exploring.</em></span></li>
-    <li><span class="dot"></span><span class="t">Warns you <b>only</b> when a session gets large — <em>silent the rest of the time.</em></span></li>
+    <li><span class="dot"></span><span class="t">Turns on by itself in <b>every new conversation</b>. <em>Nothing to start.</em></span></li>
+    <li><span class="dot"></span><span class="t">Keeps chatter short and reads only the parts of files it needs. <em>Real work, like code, documents and explanations you asked for, is never trimmed.</em></span></li>
+    <li><span class="dot"></span><span class="t">Saves your project's notes as a conversation grows, at 125K and 200K and once more during very long tasks. <em>So the next session picks up where you left off instead of re-reading the code.</em></span></li>
+    <li><span class="dot"></span><span class="t">Keeps a plain copy of what you and Claude said in each conversation. <em>Claude can look things up there later, and it costs nothing until it does.</em></span></li>
   </ul>
 
-  <h3 class="section">Optional — nice, never required</h3>
+  <h3 class="section">Turn on saving for a project</h3>
+  <p class="note" style="margin-top:0">Saving works in projects that keep a notes file, <span class="mono">.claude/state.md</span>. If a project doesn't have one yet, ask Claude once: <b style="color:var(--ink)">“start a min-tokens state file for this project.”</b> After that, saving happens on its own.</p>
+
+  <h3 class="section">Optional, nice, never required</h3>
   <ul class="auto">
-    <li><span class="dot" style="background:var(--accent)"></span><span class="t">If Claude suggests <b>“switch to Sonnet,”</b> change the model in the picker — <em>cheaper for routine work. It never switches on its own.</em></span></li>
-    <li><span class="dot" style="background:var(--accent)"></span><span class="t">Curious about usage? Type <kbd>/min-tokens</kbd> anytime — <em>answers instantly for free, showing your week + the single best next move.</em></span></li>
+    <li><span class="dot" style="background:var(--accent)"></span><span class="t">If Claude suggests <b>“a cheaper model would do this next step,”</b> change the model in the picker. <em>It never switches on its own.</em></span></li>
+    <li><span class="dot" style="background:var(--accent)"></span><span class="t">Curious about usage? Type <kbd>/min-tokens</kbd> anytime. <em>It answers instantly, for free, with your week's usage and the single best next move.</em></span></li>
   </ul>
 
   <h3 class="section">Commands (all optional)</h3>
   <table>
-    <tr><td><code>/min-tokens</code></td><td class="desc">Show context size, this week's usage, and the one best action.<span class="free">free</span></td></tr>
-    <tr><td><code>/min-tokens save</code></td><td class="desc">Save project state right now (also happens automatically).</td></tr>
+    <tr><td><code>/min-tokens</code></td><td class="desc">Show context size, this week's usage, the notes file's size, and the one best action.<span class="free">free</span></td></tr>
+    <tr><td><code>/save</code></td><td class="desc">Save the project's notes right now. It also happens on its own.</td></tr>
+    <tr><td><code>/min-tokens debt</code></td><td class="desc">List the shortcuts Claude marked in your code to come back to later.<span class="free">free</span></td></tr>
     <tr><td><code>/min-tokens off</code></td><td class="desc">Turn it off. <code style="background:none;color:var(--muted);padding:0">/min-tokens on</code> brings it back.<span class="free">free</span></td></tr>
   </table>
-  <p class="note"><b style="color:var(--go)">free</b> = answered on the spot without spending any tokens — the command never reaches the model. Only <kbd>/min-tokens save</kbd> runs the model, because it summarizes the conversation.</p>
+  <p class="note"><b style="color:var(--go)">free</b> means the answer comes back on the spot without spending any tokens, because the command never reaches the model. Only <kbd>/save</kbd> uses the model, since it has to write up the conversation.</p>
 
   <div class="off">
-    <b>To stop it entirely:</b> <kbd>/min-tokens off</kbd> — reversible anytime. Nothing to uninstall.
+    <b>To stop it entirely:</b> <kbd>/min-tokens off</kbd>. You can turn it back on anytime, and there's nothing to uninstall.
   </div>
 
   <footer>
-    <span>Installed &amp; active · Claude Code</span>
+    <span>min-tokens 6.2 · Claude Code</span>
     <span class="mono">do less · spend less</span>
   </footer>
 </div>
+</html>
