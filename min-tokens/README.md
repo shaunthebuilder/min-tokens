@@ -1,41 +1,83 @@
 # min-tokens
 
-A Claude Code plugin that stretches the $20 Pro plan **without any regression in reasoning, planning, creativity, or deliverable quality**. One always-on rules block, context-ceiling warnings, and a single `/min-tokens` control surface. Absorbs and replaces the ponytail plugin.
+A Claude Code plugin that cuts token spend **without any regression in reasoning, planning, creativity, or deliverable quality**. One always-on rules block, a zero-token context gauge, save checkpoints at the end of a turn and in the middle of a long one, a verbatim record of every thread's prose, and a single `/min-tokens` control surface.
 
 ## Download
 
-[min-tokens-4.1.0.zip](../min-tokens-4.1.0.zip) — current build (v4.1.0).
+[min-tokens-6.2.0.zip](../min-tokens-6.2.0.zip) (v6.2.0, current build).
+
+## What changed in 6.2
+
+Built from a replay of 430 stretches of work over 100K (30 days to 2026-12-03), 108 of which ended in compaction. End-of-turn checkpoints alone came before only 59% of those compactions, because one long turn can run from under 125K into compaction without ever ending.
+
+- **A mid-turn save at 280K.** `hooks/checkpoint.py --batch` runs after each step (PostToolBatch). Past 280K, if 40K or more has built up since the last save, it asks the model to save and then carry on with the task. It fires once per stretch, ignores subagents, and never blocks. In the replay, with every request obeyed, a save comes before 93% of compactions and the typical unsaved work drops from 123K to 35K.
+- **The second end-of-turn checkpoint moved from 250K to 200K.** It costs almost the same and narrows the worst gaps.
+
+## What changed in 6.1
+
+Built from 30 days of transcripts (to 2026-11-30). Of 320 threads that passed 125K in projects with a `state.md`, 173 never saved once. The model-run recovery wrote nothing in that time: all 21 runs were rejected by its own shrink guard, and 48 more failed because the detached `claude -p` could not sign in.
+
+- **The save checkpoint runs at the end of the turn, and it is required.** `hooks/checkpoint.py` is a Stop hook. When a turn ends past 125K or 250K and `state.md` has not been written since the thread crossed that line, it blocks the turn from finishing until the model has saved. Both lines re-arm after every compaction (context falling by more than 100K), so a thread that compacts three times saves in every stretch. It never blocks twice in a row. The 125K prompt backstop is gone: it fired on your next message, so it never ran in 69 of the 173 threads, and the model skipped it in 64 more.
+- **A verbatim copy of every thread's prose, with no model call.** `hooks/recover.py` now writes user prompts and assistant replies (no tool output, no thinking) to `.claude/threads/<date>-<session>.md`, append-only. It runs before every compaction (auto, idle or manual) and, at the next thread start, for any earlier thread that ended with unsaved prose. `state.md` gets one pointer line under `## Unverified`, replaced each time. Nothing is summarized, so nothing can be summarized away, and it costs no tokens until a later thread greps it.
+- **The `claude -p` recovery is retired**, with its budget, sign-in and rejection failure modes. The v6 file is archived at `.claude/notes/recover-v6.py`.
+
+## What changed in 6.0
+
+Built from a four-week audit of real usage: ten of thirteen state files had outgrown the old 20K cap (the largest was 105K), and the model-run consolidator meant to trim them was rejected 273 times out of 347.
+
+- **`state.md` is a state, not a diary.** Fixed sections (Goal, Now, Next, Run, Decisions, Rejected, Gotchas, Unverified, Map), a character budget for each, 8,000 characters in total, one line of 300 characters at most per entry, conclusion first. `## Now` is overwritten, never appended to.
+- **History goes to `.claude/log.md`.** It is append-only and never loaded at session start, so the chronology is kept without being paid for in every session.
+- **A script enforces it, with no model call.** `hooks/state_tool.py fix` runs at every save and at session start. It only ever moves text, whole, into the log: sections outside the schema, over-long lines, and the oldest entries of an over-budget section. Rejected approaches are never moved out. `check` reports what is wrong, including a `## Now` that cites an old date or says "uncommitted" on a clean git tree. `migrate` archives an old-format file whole so it can be rewritten to the schema.
+- **The background consolidator is retired.** Recovery of an unsaved thread still runs, and its result goes through `fix`.
+- **No more "start a new thread".** Claude Code compacts a long thread in place while it sits idle (setting `idleCompaction`, on by default), and the visible history stays. The gauge, `/save` and the rules no longer tell you to clear or restart. A `PreCompact` hook (`hooks/compact-instructions.md`) tells the summariser what to keep: your last messages verbatim, decisions and rejected approaches, exact numbers and paths, what is in flight.
+- **Lower the idle-compaction threshold if you want it sooner.** The app compacts idle threads from 200K tokens by default. Setting `"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "150000"` under `env` in `~/.claude/settings.json` lowers it (the floor is 100000). This variable is read from the 2.1.321 binary and is not documented, so an update may change it.
+
+## What changed in 5.0
+
+Reviewed against Claude Code 2.1.236 and Opus 5.5.
+
+- **The rules now actually reach the model.** Claude Code persists any hook output over 10,000 characters to a file and shows the model only the first 2,000. v4 printed about 12,500, so the model saw the cost model and rules 1 and 2, and nothing else: rules 3 to 11 and the whole response contract were invisible. v5 prints about 7,400 and a test fails the build at 9,500.
+- **Rules that the harness now states itself are gone** (parallel tool calls, no casual subagents, act once you have enough information). The rest are rewritten in a calmer register. Opus 5.5 follows instructions closely, and all-caps absolutes made it over-apply them.
+- **The state pointer is conditional and sized.** It tells the model how big `state.md` is and asks for a read only when the request concerns the project, instead of forcing an 11K-token read before any answer.
+- **State recovery failures are visible.** The recovery call's errors go to stdout, and the log only kept stderr, so recovery failed 238 times from 2026-07-28 with blank log lines. The cause was an expired CLI login. The log now records the real error, and the end-of-reply line tells you once per session, with the fix.
+- **The large-result hook is removed.** The harness now saves big tool results to a file and shows a preview, so the hook fired only in a narrow band, could misreport a saved result as "added to context", and started a Python process on every tool call.
+- **The skill and `/save` command are hidden from the model** (`disable-model-invocation`), so they no longer sit in the skill list every session. Typing `/min-tokens` or `/save` still works.
 
 ## What it does (zero touch)
 
-- **Session-start rules** — every new thread, the plugin injects a ~1.5K-token block (see `hooks/rules.md`): the cost model itself (what a token in context actually costs, so the model can reason rather than pattern-match), then 11 rules — two output registers, surgical reads, capped command and search output, batching, screenshot discipline, no casual subagents/web-fetches, the state.md protocol, model-fit habits, ponytail's build-lazy ladder, and the never-economize guardrail. Injected once and cached; nothing to invoke.
-- **The response contract** — a second block (`hooks/style.md`) governing how replies are *written*, not how tokens are spent: answer first, only what changes your next move, one kind of content per block, plain wording with precision kept, every fact carrying its consequence, and **law D2, say who does what** — actor in the subject, action in the verb, point in the main clause, contractions on, no abstract noun standing where a verb belongs. D2 exists because the other laws all govern *what* ships and none of them stopped a sentence like "the behaviour that line asks for is not a behaviour the machine can have" from going out. It ships with its own poor/good calibration pair and one guard: plain is not thin, so a qualification or a caveat keeps every word it needs. Three worked before/after examples ship with it, because an exemplar outperforms a list of clauses. A reminder of the four laws that decay (answer first, say who does what, cut what changes nothing, say what it changes) is re-injected on every prompt, so the contract sits next to your message instead of 60K tokens behind it. Compliance is logged silently to `~/.claude/min-tokens-style.log` — one line per reply with its word count and whether line one stated the verdict — so you can tell in a day whether it landed. Measure it with `scripts/style-ab.py`.
-- **Large-result notices** — a `PostToolUse` hook reports what an oversized tool result cost (`~32K tokens to context permanently`), at most 3× per session, above ~10K tokens. A number, never a directive: a hook that discourages reading is a hook that degrades answers.
-- **Context gate** — a `UserPromptSubmit` hook estimates live context from the transcript. Silent below 95K. At ≥95K it holds **every** message and shows you three one-word choices: `go` (continue — costs zero tokens, since the hook intercepts before the model runs), `save` (update `.claude/state.md`, then answer), `new` (save + hand the message to a fresh thread). Your message is stashed and re-injected, so nothing is ever retyped. At ≥125K, `go` also forces a one-time state.md save so an abandoned thread stays recoverable; at ≥150K the wording escalates but `go` is never taken away. It fires on every message because it costs nothing — a warning you have to be lucky to see is not a warning.
-- **State recovery for abandoned threads** — if a thread ends without a save, the next session in that project rebuilds `.claude/state.md` from the old transcript **out of band**: a detached `claude -p` call (Sonnet, medium effort, Haiku fallback) reads the previous transcript filtered to human prose only — user prompts and assistant text, no tool calls, no tool results, no thinking, which is a ~99% byte cut — and rewrites the file on disk. Not one token enters the new thread's context; it reads the refreshed file the ordinary way. Because the rewrite lands tens of seconds in, after the session already read the old copy, the next prompt carries a one-line "state.md was rewritten — re-read it". Costs ~$0.06 and should fire rarely, because it skips itself whenever the previous thread's work is already captured. That check is made from the transcript itself: prose written before the session's last `state.md` write is dropped, so a thread that saved at the end leaves nothing unsaved and is skipped, and a thread that saved then kept working has only its unsaved tail summarized. What remains must still clear a real work threshold (20 prose blocks / 15K chars) — a barely-started thread never triggers a rewrite of an accumulated state file. A transcript touched in the last 5 minutes is treated as still open and deferred to a later session start, never summarized mid-flight, and only `startup`/`clear` sessions recover at all — never `compact` or `resume`, which happen mid-thread. Recovery holds an exclusive per-project lock, so two sessions opened moments apart can't both rewrite the file and silently discard each other's work. Requires a `.claude/state.md` to already exist — the plugin never creates one in a project that doesn't use it — and never overwrites a good file with a reply that is malformed, or that sheds more than 25% of what it replaces; the three most recent timestamped `state.md.<ts>.bak` copies are kept either way. This is also where consolidation happens: the full rewrite runs off-context, where it's cheapest.
-- **`/min-tokens`** — status (context size + this week's weighted usage by model + the single highest-value action). Answered by the hook with **zero model tokens** — the prompt never reaches the model.
-- **`/save`** (or **`/min-tokens save`**) — write/refresh `.claude/state.md` so the next session reads ~1–2K of state instead of re-exploring the codebase. Then start a new thread — `/clear` if you're in the CLI, never `/compact`. The one subcommand that runs the model (it summarizes the conversation). `/save` works while the context gate is holding a prompt, and releases that prompt afterwards — the gate never eats it.
-- **`/min-tokens debt`** — the ledger of deliberate shortcuts. Rule 10 has the model mark each one with a `min:` comment naming its ceiling and upgrade path; without a way to read them back the convention is decorative — markers scattered across files nobody greps, and "upgrade later" quietly becomes never. This walks the project, groups every `min:` (and legacy `ponytail:`) marker by file, and prints each one verbatim. Answered by the hook with **zero model tokens** — it is a grep-and-group, so the harness does it and the model never runs.
-- **`/min-tokens off` / `on`** — kill-switch via `~/.claude/.min-tokens-off`; also answered by the hook with zero model tokens.
-
-The only thing that can't be automated is starting the new thread when warned. A new thread and `/clear` cost exactly the same — both begin a fresh context that reads `state.md` back — but the new thread leaves the old conversation scrollable, so prefer it wherever the UI has threads.
+- **Session-start rules** (`hooks/rules.md`, ~1K tokens). The cost model first, so the model can reason about what a token in context costs rather than pattern-match, then ten rules: two output registers, surgical reads (including how to handle the harness's saved-to-file results), capped command output, fewer turns, text before screenshots, the state.md protocol, the context budget, model fit, the build-lazy ladder, and the never-economize guardrail.
+- **The response contract** (`hooks/style.md`, ~0.8K tokens). How replies are written: answer first, only what changes the reader's next move, one kind of content per block, plain and precise, say who does what (D2), and every fact carrying its consequence. Three short before/after examples, because an exemplar outperforms a list of clauses. A one-line reminder is re-injected with each prompt so the contract sits next to your message instead of far behind it.
+- **Context gauge.** The status line keeps context size on screen, and a Stop hook puts the same bar under every reply from 50K (`ctx ▓▓▓▓▓▓▓▓▓▓ 155K  past 150K · compacts in place after 54 min idle, or /compact now`). Both are rendered by Claude Code, not the model, so they cost zero tokens. Your prompts are never held. Set `MIN_TOKENS_HARD` to just under your auto-compact window (280000 for a 300K window) so the bar fills when compaction is near. Compliance with the response contract is logged silently to `~/.claude/min-tokens-style.log` (word count, and whether line one stated a verdict); measure it with `scripts/style-ab.py`.
+- **Save checkpoints** (`hooks/checkpoint.py`). Past 280K in the middle of a turn, the model is asked to save and carry on. Past 125K and again past 200K, in each stretch between compactions, a turn cannot finish until `.claude/state.md` has been saved since the line was crossed. Projects without a `state.md` are left alone.
+- **Verbatim thread record** (`hooks/recover.py`). Before every compaction, and at thread start for an earlier thread that ended unsaved, the thread's prose is appended to `.claude/threads/<date>-<session>.md`. No model call, a per-project lock, an offset per thread so nothing is written twice, and never in a project without a `state.md`. The compaction summary is told the file's path.
+- **`/min-tokens`**: status (context size, this week's weighted usage by model, state.md size against its cap, and the single highest-value action). Answered by the hook with zero model tokens.
+- **`/save`** (or `/min-tokens save`): patch `.claude/state.md` so the next session reads it instead of re-exploring the codebase, then run the state tool so it stays within budget. The one subcommand that runs the model.
+- **`/min-tokens debt`**: every `min:` shortcut marker in the project (rule 9), grouped by file, verbatim. Zero model tokens.
+- **`/min-tokens off` / `on`**: kill switch via `~/.claude/.min-tokens-off`. Zero model tokens.
 
 ## Install (local)
 
 ```bash
-claude plugin marketplace add /Users/shantanu.rastogi/Development/Everything/min-tokens
+claude plugin marketplace add /path/to/min-tokens
 claude plugin install min-tokens@min-tokens
-claude plugin disable ponytail@ponytail   # ponytail is absorbed into rule 10; disable (reversible) or uninstall
 ```
-Restart / start a new session to activate. Verify: a fresh session shows the rules block; `/min-tokens` reports usage.
+
+To update an existing install after changing the source:
+
+```bash
+claude plugin marketplace update min-tokens && claude plugin update min-tokens@min-tokens
+```
+
+Start a new session to activate. Verify: the session-start hook output is under 10K chars (`python3 tests/t_gate.py`), and `/min-tokens` reports usage.
 
 ## Recommended settings (apply yourself; not set silently)
 
 ```jsonc
 {
-  "env": { "BASH_MAX_OUTPUT_LENGTH": "20000" },  // caps runaway command output
-  "effortLevel": "low"                            // daily default; raise per-task for planning
-  // do NOT set MAX_THINKING_TOKENS — thinking depth is a quality guardrail
+  "env": { "BASH_MAX_OUTPUT_LENGTH": "20000" }  // Bash output past this is saved to a file, only a preview enters context
+  // Leave effortLevel at the model default. Raise it for planning and hard debugging,
+  // lower it per task for mechanical work. A global "low" economizes on thinking depth, which rule 10 forbids.
+  // Do NOT set MAX_THINKING_TOKENS, for the same reason.
 }
 ```
 
@@ -43,18 +85,24 @@ Restart / start a new session to activate. Verify: a fresh session shows the rul
 
 | Work | Model | Effort |
 |---|---|---|
-| Architecture, planning, hard debugging, evals design | Opus / Fable | high |
-| Executing a clear plan; refactors; tests; CRUD; docs from an outline | **Sonnet (default)** | medium/low |
-| Mechanical edits, renames, log parsing, format conversion | Haiku | low |
+| Architecture, planning, hard debugging, eval design | Fable 5.1 / Opus 5.5 | high |
+| Executing a clear plan, refactors, tests, docs from an outline | Sonnet 5 | medium |
+| Mechanical edits, renames, log parsing, format conversion | Haiku 4.5 | low |
 
-Sonnet is the default; escalate deliberately and de-escalate the moment planning ends. Switch only at task boundaries — the prompt cache is per-model, so a mid-task switch re-pays the whole context as a cache write.
+Switch only at task boundaries: the prompt cache is per model, so a mid-task switch re-pays the whole context as a cache write.
 
 ## Thresholds
 
-Override via env: `MIN_TOKENS_SOFT` (gate threshold, default 95000), `MIN_TOKENS_AUTO` (forced-save threshold, default 125000), `MIN_TOKENS_HARD` (default 150000).
+Override via env: `MIN_TOKENS_SOFT` (gauge names the action, default 95000), `MIN_TOKENS_CHECKPOINTS` (save checkpoints, default `125000,200000`), `MIN_TOKENS_MIDTURN` (mid-turn save, default 280000, `0` turns it off), `MIN_TOKENS_COMPACT_DROP` (a context fall this large counts as a compaction, default 100000), `MIN_TOKENS_HARD` (gauge full scale, default 150000), `MIN_TOKENS_GAUGE_AT` (gauge appears, default 50000), `MIN_TOKENS_STATE_CAP` (state.md total characters, default 8000), `MIN_TOKENS_STATE_LINE_CAP` (default 300).
 
-State recovery: `MIN_TOKENS_RECOVER_MODEL` (default `sonnet`), `MIN_TOKENS_RECOVER_EFFORT` (default `medium`), `MIN_TOKENS_RECOVER_FALLBACK` (default `haiku`), `MIN_TOKENS_RECOVER_BUDGET` (dollars, default `0.50`), `MIN_TOKENS_RECOVER_TIMEOUT` (seconds, default `300`), `MIN_TOKENS_RECOVER_MAX_CHARS` (default 400000), `MIN_TOKENS_RECOVER_QUIET_S` (seconds a transcript must be idle before it counts as closed, default `300`), `MIN_TOKENS_RECOVER_MIN_BLOCKS` / `MIN_TOKENS_RECOVER_MIN_CHARS` (unsaved work required to justify a rewrite, defaults `20` / `15000`), `MIN_TOKENS_RECOVER_MIN_KEEP` (fraction of the old file the rewrite must retain, default `0.75`), `MIN_TOKENS_RECOVER_BAK_KEEP` (backups retained, default `3`). Set `MIN_TOKENS_NO_RECOVER=1` to disable recovery while keeping everything else. Log: `~/.claude/.min-tokens-warned/recover.log`.
+Thread record: `MIN_TOKENS_RECOVER_QUIET_S` (seconds idle before a transcript counts as closed, default `300`), `MIN_TOKENS_RECOVER_MIN_BLOCKS` / `MIN_TOKENS_RECOVER_MIN_CHARS` (unsaved prose needed for a thread-end dump, defaults `4` / `2000`), `MIN_TOKENS_RECOVER_MAX_CHARS` (most prose kept per dump, default 400000). `MIN_TOKENS_NO_RECOVER=1` disables it and keeps everything else. Log: `~/.claude/.min-tokens-warned/recover.log`.
 
-## Guardrails — never economized
+## Tests
 
-Thinking/planning depth, correctness checks, security, input validation, accessibility, deliverable completeness, and any explanation the user asked for. Token economy applies only to process chatter, redundant context, oversized tool results, model overkill, and session lifecycle.
+```bash
+python3 tests/t_state.py && python3 tests/t_gate.py && python3 tests/t_checkpoint.py && python3 tests/t_recover.py
+```
+
+## Guardrails: never economized
+
+Thinking and planning depth, correctness checks, security, input validation, accessibility, deliverable completeness, and any explanation the user asked for. Token economy applies only to process chatter, redundant context, oversized tool results, model overkill, and session lifecycle.

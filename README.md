@@ -1,69 +1,57 @@
 # min-tokens
 
-Token economy for [Claude Code](https://claude.com/claude-code) — **stretch a fixed-price plan 3–5× with zero regression in reasoning, planning, creativity, or deliverable quality.**
+A plugin for [Claude Code](https://claude.com/claude-code) that cuts token spend **without any regression in reasoning, planning, creativity, or deliverable quality**.
 
-One always-on rules block, a context gate, out-of-band state recovery, and a single `/min-tokens` control surface. Absorbs and replaces the old `ponytail` plugin.
+One always-on rules block, a zero-token context gauge, save checkpoints at the end of a turn and in the middle of a long one, a verbatim record of every thread's prose, and a single `/min-tokens` control surface.
 
-- **[Whitepaper](whitepaper.html)** — intent, features, the v1→v2 evolution, and how to use it well.
-- **[Quickstart](quickstart.html)** — non-technical install-and-go guide.
-- **[min-tokens-4.1.0.zip](min-tokens-4.1.0.zip)** — the plugin as a standalone download (identical to `min-tokens/`).
+## Download
+
+**[min-tokens-6.2.0.zip](min-tokens-6.2.0.zip)** (v6.2.0, current build). It holds the same files as the [`min-tokens/`](min-tokens/) folder.
+
+Full documentation, including what changed in each release and every threshold you can tune, is in [`min-tokens/README.md`](min-tokens/README.md).
 
 ## What it does (zero touch)
 
-- **Session-start rules** — every new thread, a ~1.5K-token block (`min-tokens/hooks/rules.md`) is injected: the cost model itself (what a token in context actually costs, so the model can reason rather than pattern-match), then 11 rules — two output registers, surgical reads, capped command and search output, batching, screenshot discipline, no casual subagents/web-fetches, the `state.md` protocol, model-fit habits, a build-lazy ladder, and a never-economize guardrail. Injected once and cached; nothing to invoke.
-- **The response contract** — a second always-on block (`min-tokens/hooks/style.md`) governing how replies are *written*, not how tokens are spent: answer first, only what changes your next move, one kind of content per block, plain wording with precision kept, and every fact carrying its consequence. Three worked before/after examples ship with it, because an exemplar outperforms a list of clauses. A 90-word reminder of the three laws that decay is re-injected on every prompt, so the contract sits next to your message instead of 60K tokens behind it. Compliance is logged silently to `~/.claude/min-tokens-style.log` — one line per reply, its word count and whether line one stated the verdict — so you can tell within a day whether it landed. Measure with `min-tokens/scripts/style-ab.py`.
-- **Large-result notices** — a `PostToolUse` hook reports what an oversized tool result cost (`~32K tokens to context permanently`), at most 3× per session, above ~10K tokens. A number, never a directive: a hook that discourages reading is a hook that degrades answers.
-- **Context gate** — a `UserPromptSubmit` hook estimates live context from the transcript. Silent below 95K. At ≥95K it holds **every** message and offers three one-word choices: `go` (continue — costs zero tokens, since the hook intercepts before the model runs), `save` (update `.claude/state.md`, then answer), `new` (save + hand the message to a fresh thread). Your message is stashed and re-injected, so nothing is retyped. At ≥125K, `go` also forces a one-time state.md save so an abandoned thread stays recoverable; at ≥150K the wording escalates but `go` is never taken away. It fires on every message because it costs nothing — a warning you have to be lucky to see is not a warning.
-- **State recovery for abandoned threads** — if a thread ends without a save, the next session in that project rebuilds `.claude/state.md` from the old transcript **out of band**: a detached `claude -p` call (Sonnet, medium effort, Haiku fallback) reads the previous transcript filtered to human prose only — no tool calls, no tool results, no thinking, a ~99% byte cut — and rewrites the file on disk. Not one token enters the new thread's context. It skips itself whenever the previous thread's work was already saved, holds a per-project lock, keeps timestamped backups, and never replaces a good file with a malformed reply or one that sheds more than 25% of what it replaces. Full knob list in `min-tokens/README.md`.
-- **`/min-tokens`** — status (context size, this week's weighted usage by model, the single highest-value action). Answered by the hook with **zero model tokens**.
-- **`/save`** (or **`/min-tokens save`**) — writes/refreshes `.claude/state.md` so the next session reads ~1–2K tokens of state instead of re-exploring the codebase. Then start a new thread — `/clear` if you're in the CLI, never `/compact`. The one subcommand that spends a model turn, since it summarizes the conversation. It works while the gate is holding a prompt and releases that prompt afterwards.
-- **`/min-tokens debt`** — the ledger of deliberate shortcuts. Rule 10 has the model mark each one with a `min:` comment naming its ceiling and upgrade path; this walks the project, groups every marker by file, and prints them verbatim. Answered by the hook with **zero model tokens** — it's a grep-and-group, so the harness does it.
-- **`/min-tokens off` / `on`** — kill switch, also answered by the hook for free.
+- **Session-start rules** (`hooks/rules.md`, about 1K tokens). The cost model first, so the model can reason about what a token in context costs, then ten rules: two output registers, surgical reads, capped command output, fewer turns, text before screenshots, the `state.md` protocol, the context budget, model fit, the build-lazy ladder, and a never-economize guardrail.
+- **The response contract** (`hooks/style.md`, about 0.8K tokens). How replies are written: answer first, only what changes the reader's next move, one kind of content per block, plain and precise, say who does what, and every fact carrying its consequence. A one-line reminder rides along with each prompt.
+- **Context gauge.** The status line, and a bar under every reply from 50K, show context size. Claude Code renders both, so they cost zero tokens. Your prompts are never held.
+- **Save checkpoints.** Past 125K and again past 200K, a turn can't finish until `.claude/state.md` has been saved since the line was crossed. Past 280K in the middle of a long turn, the model is asked to save and carry on. Both re-arm after every compaction.
+- **A budgeted state file.** `state.md` has fixed sections and an 8,000-character cap. A script (`hooks/state_tool.py`) enforces it with no model call, moving history to an append-only `.claude/log.md`.
+- **Verbatim thread record.** Before every compaction, and at the next thread start for a thread that ended unsaved, the thread's prose (prompts and replies, no tool output) is appended to `.claude/threads/`. No model call, so nothing gets summarized away.
+- **`/min-tokens`**, **`/min-tokens debt`**, **`/min-tokens off` / `on`**: status, the ledger of deliberate `min:` shortcuts, and a kill switch. The hook answers all three with zero model tokens.
+- **`/save`**: patches `state.md` so the next session reads it instead of re-exploring the codebase.
 
-The only thing that can't be automated is starting the new thread when warned. A new thread and `/clear` cost exactly the same — both begin a fresh context that reads `state.md` back — but the new thread leaves the old conversation scrollable, so prefer it wherever the UI has threads.
-
-## Why
-
-An analysis of 265MB of real transcripts (112 sessions, ~16K assistant calls) found that ~97% of weighted spend went to the two most expensive model tiers for work a cheaper model handles identically, and cache-read re-processing of context alone accounted for ~47% of cost. min-tokens targets exactly those levers — model routing, context lifecycle, tool-result hygiene, turn-count, and chatter — and nothing else. See the [whitepaper](whitepaper.html) for the full measurement and the six guardrails it will never touch (thinking depth, deliverable completeness, correctness, security, accessibility, requested explanations).
+Long threads are no longer cut short. Claude Code compacts a thread in place while it sits idle and keeps the visible history, so the plugin doesn't tell you to start a new thread.
 
 ## Install
 
+Clone this repo, then point Claude Code at the plugin folder:
+
 ```bash
-claude plugin marketplace add /path/to/min-tokens
+git clone https://github.com/shaunthebuilder/min-tokens.git
+claude plugin marketplace add "$PWD/min-tokens/min-tokens"
 claude plugin install min-tokens@min-tokens
-claude plugin disable ponytail@ponytail   # if installed — absorbed into rule 10
 ```
 
-Restart or start a new session to activate. Verify: a fresh session shows the rules block; `/min-tokens` reports usage.
+Start a new session to activate it. To update later, pull the repo and run:
 
-## Recommended settings (apply yourself; not set silently)
-
-```jsonc
-{
-  "env": { "BASH_MAX_OUTPUT_LENGTH": "20000" },  // caps runaway command output
-  "effortLevel": "low"                            // daily default; raise per-task for planning
-  // do NOT set MAX_THINKING_TOKENS — thinking depth is a quality guardrail
-}
+```bash
+claude plugin marketplace update min-tokens && claude plugin update min-tokens@min-tokens
 ```
 
-## Model routing (habit, not automation)
+## Why
 
-| Work | Model | Effort |
-|---|---|---|
-| Architecture, planning, hard debugging, evals design | Opus / Fable | high |
-| Executing a clear plan; refactors; tests; CRUD; docs from an outline | **Sonnet (default)** | medium/low |
-| Mechanical edits, renames, log parsing, format conversion | Haiku | low |
+An analysis of 265MB of real transcripts (112 sessions, about 16K assistant calls) found that about 97% of weighted spend went to the two most expensive model tiers for work a cheaper model handles identically, and that re-reading cached context alone made up about 47% of cost. min-tokens targets those levers (model choice, context lifecycle, tool-result hygiene, turn count and chatter) and nothing else.
 
-Sonnet is the default; escalate deliberately and de-escalate the moment planning ends. Switch only at task boundaries — the prompt cache is per-model, so a mid-task switch re-pays the whole context as a cache write.
+## Guardrails: never economized
 
-## Thresholds
+Thinking and planning depth, correctness checks, security, input validation, accessibility, deliverable completeness, and any explanation the user asked for.
 
-Override via env: `MIN_TOKENS_SOFT` (gate threshold, default 95000), `MIN_TOKENS_AUTO` (forced-save threshold, default 125000), `MIN_TOKENS_HARD` (default 150000). State recovery has its own `MIN_TOKENS_RECOVER_*` knobs — see `min-tokens/README.md`; `MIN_TOKENS_NO_RECOVER=1` disables recovery alone.
+## Background reading
 
-## Guardrails — never economized
-
-Thinking/planning depth, correctness checks, security, input validation, accessibility, deliverable completeness, and any explanation the user asked for. Token economy applies only to process chatter, redundant context, oversized tool results, model overkill, and session lifecycle.
+- [Whitepaper](whitepaper.html): the original intent and design, written for v2. The reasoning still holds; the feature list is out of date.
+- [Quickstart](quickstart.html): written for v4. Its advice to start a new thread at the context warning and never compact no longer applies since v6.0.
 
 ## License
 
-[MIT](LICENSE) — open source, use and modify freely.
+[MIT](LICENSE)

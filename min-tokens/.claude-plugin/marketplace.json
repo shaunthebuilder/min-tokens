@@ -1,12 +1,16 @@
 {
   "name": "min-tokens",
-  "owner": { "name": "Shantanu" },
-  "metadata": { "description": "Local single-plugin marketplace for min-tokens (token economy without quality loss)." },
+  "owner": {
+    "name": "Shantanu"
+  },
+  "metadata": {
+    "description": "Local single-plugin marketplace for min-tokens (token economy without quality loss)."
+  },
   "plugins": [
     {
       "name": "min-tokens",
       "source": "./",
-      "description": "Token economy without quality loss: session-start rules, context-ceiling warnings, /min-tokens control surface."
+      "description": "Token economy without quality loss: session-start rules, zero-token context gauge, state recovery, /min-tokens control surface."
     }
   ]
 }
