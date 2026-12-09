@@ -4,7 +4,7 @@ A Claude Code plugin that cuts token spend **without any regression in reasoning
 
 ## Download
 
-[min-tokens-7.0.0.zip](min-tokens-7.0.0.zip) (v7.0.0, current build).
+[min-tokens-7.0.1.zip](min-tokens-7.0.1.zip) (v7.0.1, current build).
 
 ## What changed in 7.0: the delegation guard
 
@@ -17,6 +17,8 @@ One prompt on 2026-12-09 spent about $52 at API prices, and 85% of it went to ni
 - **Loud failure.** A watchdog (`guard.py watch`, mid-turn and at the end of each reply) compares the subagent transcripts on disk with the guard's ledger and raises an alarm for any agent it never saw. Guard errors show under the reply. Serious ones also raise a macOS notification. A self-test runs at session start. `scripts/deadman.py` is a Stop hook you install in your user settings, outside the plugin, so you're still warned if the plugin is off. The main thread is never capped, but a message that spends over $10 on it (`MIN_TOKENS_MAIN_ALERT`) raises an alert.
 - **Commands**: `/min-tokens budget <dollars>` sets the ceiling for your next message. `/min-tokens guard off|on` switches the guard off or on for this session, with a warning under every reply while it's off. `/min-tokens guard` shows its status.
 - **Replays** (`tests/t_guard.py`): on per-agent caps alone, before the ceiling applies, the burnt prompt's agents go from $44.01 to $8.98, and two earlier agent-heavy threads go from $81 to $25 and from $78 to $33.
+
+**Is it working?** `python3 scripts/guard-report.py` compares agent spend, tool calls per agent, agent context and model mix before and after v7, and adds the guard's own record: caps hit, gate refusals, raised ceilings and alarms. The baseline for the 14 days before v7: 109 agents, 31% of them over 25 tool calls (p90 95, max 186), p90 context 254K, and 4 sessions whose agents cost over $10. 7.0.1 adds this script.
 
 Install the dead-man's switch: copy `scripts/deadman.py` to `~/.claude/hooks/min-tokens-deadman.py` and add it as a `Stop` command hook in `~/.claude/settings.json`. Setting `"workflowSizeGuideline": "small"` there also keeps ultracode workflows under 5 agents (a guideline Claude Code gives the model, not a limit).
 

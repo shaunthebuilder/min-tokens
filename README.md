@@ -6,7 +6,7 @@ One always-on rules block, a delegation guard that caps what subagents can spend
 
 ## Download
 
-**[min-tokens-7.0.0.zip](min-tokens-7.0.0.zip)** (v7.0.0, current build). It holds the same files as the [`min-tokens/`](min-tokens/) folder.
+**[min-tokens-7.0.1.zip](min-tokens-7.0.1.zip)** (v7.0.1, current build). It holds the same files as the [`min-tokens/`](min-tokens/) folder.
 
 Full documentation, including what changed in each release and every threshold you can tune, is in [`min-tokens/README.md`](min-tokens/README.md).
 
