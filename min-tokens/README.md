@@ -4,7 +4,21 @@ A Claude Code plugin that cuts token spend **without any regression in reasoning
 
 ## Download
 
-[min-tokens-6.2.0.zip](../min-tokens-6.2.0.zip) (v6.2.0, current build).
+[min-tokens-7.0.0.zip](min-tokens-7.0.0.zip) (v7.0.0, current build).
+
+## What changed in 7.0: the delegation guard
+
+One prompt on 2026-12-09 spent about $52 at API prices, and 85% of it went to nine subagents. Seven were open-ended research workers: they had no budget and no stop rule. Each ran 60 to 87 turns, fetched whole pages with curl, and grew to about 290K tokens of context. v7 caps what subagents can spend with hooks, not instructions, while leaving the main thread's thinking alone at any effort level.
+
+- **Spawn gate** (`hooks/guard.py pre`, every Agent call). Tiers are Haiku, Sonnet at medium effort, or Opus at low effort: an unnamed or wrong model and effort is rewritten in place. A brief needs `TASK`, `DONE WHEN`, `RETURN` and `BUDGET` lines (and should have `KNOWN` and `SCOPE`). A brief without them is refused twice and then let through with defaults, so work never deadlocks. Each spawn reserves its expected cost against a **$3 per-message ceiling** (`MIN_TOKENS_CEILING`), and a spawn that won't fit is refused before it starts. Forks and nested agents are refused. Ultracode workflow launches wait for your OK.
+- **Caps inside each agent** (every tool call a subagent makes). Tool calls are capped at the BUDGET (at most Haiku 15, Sonnet 25, Opus 40). Context is capped at 60K, 100K and 120K respectively. The agent is warned at 80%. Raw curl or wget dumps are refused, and extended web search is switched to standard unless the brief allows it. Past 1.25 times the ceiling, every running agent is told to return what it has.
+- **Typed agents**: `min-tokens:scout` (Haiku), `min-tokens:researcher` (Sonnet, no Bash) and `min-tokens:builder` (Opus, low effort). Each has a tool allowlist, a native `maxTurns` limit that holds even if hooks fail, and (scout and researcher) no CLAUDE.md. A general-purpose agent starts at about 48K tokens before doing anything.
+- **Rule 11** makes Max buy judgment, not labor: think first, settle only the unknowns that change the decision, use the cheapest tier, and brief tightly.
+- **Loud failure.** A watchdog (`guard.py watch`, mid-turn and at the end of each reply) compares the subagent transcripts on disk with the guard's ledger and raises an alarm for any agent it never saw. Guard errors show under the reply. Serious ones also raise a macOS notification. A self-test runs at session start. `scripts/deadman.py` is a Stop hook you install in your user settings, outside the plugin, so you're still warned if the plugin is off. The main thread is never capped, but a message that spends over $10 on it (`MIN_TOKENS_MAIN_ALERT`) raises an alert.
+- **Commands**: `/min-tokens budget <dollars>` sets the ceiling for your next message. `/min-tokens guard off|on` switches the guard off or on for this session, with a warning under every reply while it's off. `/min-tokens guard` shows its status.
+- **Replays** (`tests/t_guard.py`): on per-agent caps alone, before the ceiling applies, the burnt prompt's agents go from $44.01 to $8.98, and two earlier agent-heavy threads go from $81 to $25 and from $78 to $33.
+
+Install the dead-man's switch: copy `scripts/deadman.py` to `~/.claude/hooks/min-tokens-deadman.py` and add it as a `Stop` command hook in `~/.claude/settings.json`. Setting `"workflowSizeGuideline": "small"` there also keeps ultracode workflows under 5 agents (a guideline Claude Code gives the model, not a limit).
 
 ## What changed in 6.2
 
@@ -100,7 +114,7 @@ Thread record: `MIN_TOKENS_RECOVER_QUIET_S` (seconds idle before a transcript co
 ## Tests
 
 ```bash
-python3 tests/t_state.py && python3 tests/t_gate.py && python3 tests/t_checkpoint.py && python3 tests/t_recover.py
+python3 tests/t_state.py && python3 tests/t_gate.py && python3 tests/t_checkpoint.py && python3 tests/t_recover.py && python3 tests/t_limit.py && python3 tests/t_guard.py
 ```
 
 ## Guardrails: never economized

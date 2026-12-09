@@ -42,4 +42,8 @@ cat "$dir/style.md" 2>/dev/null
 # hook's pipe open. It writes state.md on disk, never into this thread's context.
 printf '%s' "$payload" | nohup python3 "$dir/recover.py" >/dev/null 2>&1 &
 
+# Guard self-test (detached, ~5ms of work): silent when it passes; a failure becomes a
+# health event shown under the next reply plus a macOS notification.
+printf '%s' "$payload" | nohup python3 "$dir/guard.py" selftest >/dev/null 2>&1 &
+
 exit 0

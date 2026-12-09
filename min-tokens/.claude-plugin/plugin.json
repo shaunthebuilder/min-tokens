@@ -1,7 +1,7 @@
 {
   "name": "min-tokens",
-  "version": "6.2.0",
-  "description": "Token economy without quality loss: always-on rules, a zero-token context gauge, a budgeted state file enforced by a script, compaction steering, and a /min-tokens control surface.",
+  "version": "7.0.0",
+  "description": "Token economy without quality loss: always-on rules, a delegation guard that caps subagent spend by hook, a zero-token context gauge, a budgeted state file, compaction steering, and a /min-tokens control surface.",
   "author": {
     "name": "Shantanu"
   },
