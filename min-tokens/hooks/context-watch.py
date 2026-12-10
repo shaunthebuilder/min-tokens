@@ -33,7 +33,8 @@ Three jobs, all fail-silent (exit 0 — a hook must never block a session):
      One exception (limit_stop): a big thread that stopped on the usage limit
      never idle-compacts, so after the 1h cache TTL the next prompt reloads the
      whole context cold (measured: 310K written on a one-line "continue"). That
-     prompt is blocked with a /compact-first reason, which quotes it back.
+     prompt is NOT blocked (auto-resume after a limit reset must go through);
+     limit_note tells the model it resumed cold so it doesn't re-read or recap.
 
 Command interception mirrors caveman-stats: match the RAW typed slash text
 (including the plugin-namespaced `/min-tokens:min-tokens` form). If Claude Code
@@ -255,20 +256,16 @@ def limit_stop(path, now=None):
     return None
 
 
-def limit_block(tp, prompt, now=None):
-    """Block a prompt that would cold-reload a big limit-stopped thread. True if blocked."""
-    if not tp or prompt.startswith("/") or not os.path.exists(tp):
-        return False  # never block /compact or any other command
+def limit_note(tp, now=None):
+    """Note for a big limit-stopped thread resumed after the cache TTL. Never blocks:
+    auto-resume after a limit reset must go through, and a hook can't run /compact."""
+    if not tp or not os.path.exists(tp):
+        return ""
     hit = limit_stop(tp, now)
     if not hit or hit[0] <= AUTO_AT or hit[1] <= LIMIT_IDLE:
-        return False
-    ctx, idle = hit
-    quoted = prompt if len(prompt) <= 300 else prompt[:300] + "…"
-    block(f"Not sent. This thread is at {ctx // 1000}K tokens and stopped on the usage limit "
-          f"{int(idle // 3600)}h {int(idle % 3600 // 60)}m ago, so it never compacted and its "
-          f"cache has expired: this message would reload all {ctx // 1000}K cold. Type /compact "
-          f"first, then send it again.\n\nYour message: {quoted}")
-    return True
+        return ""
+    return (f"RESUMED AFTER USAGE LIMIT: this {hit[0] // 1000}K thread reloaded cold. Carry on "
+            "with the task; don't re-read files already in context or recap past work.")
 
 
 # The save instruction is spelled out here, not left to the model, because an
@@ -327,11 +324,8 @@ def main():
     if os.path.exists(OFF_FLAG):
         return
 
-    if limit_block(tp, prompt):
-        return
-
     _prune()  # checkpoint.py's per-thread records live in WARN_DIR too
-    context = [recovered_notice(sid)]
+    context = [recovered_notice(sid), limit_note(tp)]
     context.append(style_reminder_text())
     context = "\n\n".join(x for x in context if x)
     if context:

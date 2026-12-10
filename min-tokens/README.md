@@ -4,7 +4,7 @@ A Claude Code plugin that cuts token spend **without any regression in reasoning
 
 ## Download
 
-[min-tokens-7.0.1.zip](min-tokens-7.0.1.zip) (v7.0.1, current build).
+[min-tokens-7.0.2.zip](min-tokens-7.0.2.zip) (v7.0.2, current build).
 
 ## What changed in 7.0: the delegation guard
 
